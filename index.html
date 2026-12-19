@@ -21,6 +21,8 @@
     --purple-bg: rgba(188, 140, 255, 0.15);
     --cyan: #39c5cf;
     --cyan-bg: rgba(57, 197, 207, 0.14);
+    --red: #f85149;
+    --red-bg: rgba(248, 81, 73, 0.18);
   }
   * { box-sizing: border-box; }
   body {
@@ -179,6 +181,9 @@
   }
   .card:hover { border-color: #484f58; transform: translateY(-1px); }
   .card.selected { border-color: var(--amber); box-shadow: 0 0 0 1px rgba(210,153,34,0.4); }
+  .card.selected.role-skin { border-color: var(--purple); box-shadow: 0 0 0 1px rgba(188,140,255,0.45); }
+  .card.selected.role-transformation { border-color: var(--cyan); box-shadow: 0 0 0 1px rgba(57,197,207,0.45); }
+  .card.selected.role-enemy { border-color: var(--red); box-shadow: 0 0 0 1px rgba(248,81,73,0.48); }
   .media {
     position: relative;
     aspect-ratio: 1 / 1;
@@ -230,23 +235,46 @@
   }
   .b-tac { background: rgba(63,185,80,0.88); color: #09120b; }
   .b-cat { background: rgba(13,17,23,0.78); color: var(--text); border-color: var(--border); }
-  .b-role { background: rgba(210,153,34,0.9); color: #161005; }
-  .star-btn {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    z-index: 3;
-    border: 1px solid rgba(255,255,255,0.2);
-    background: rgba(13,17,23,0.8);
+  .b-role { background: rgba(210,153,34,0.92); color: #161005; }
+  .b-role.role-skin { background: rgba(188,140,255,0.92); color: #170a24; }
+  .b-role.role-transformation { background: rgba(57,197,207,0.92); color: #05181a; }
+  .b-role.role-enemy { background: rgba(248,81,73,0.92); color: #200504; }
+  .pick-select {
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(13,17,23,0.88);
     color: var(--text);
     border-radius: 6px;
-    padding: 2px 7px;
+    padding: 2px 6px;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+    max-width: 120px;
   }
-  .star-btn:hover { border-color: var(--amber); color: var(--amber); }
-  .star-btn.on { background: var(--amber); color: #161005; border-color: var(--amber); }
+  .card .pick-select {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 4;
+  }
+  .pick-select:hover { border-color: var(--amber); }
+  .pick-select.on-unit { background: var(--amber); color: #161005; border-color: var(--amber); }
+  .pick-select.on-skin { background: var(--purple); color: #170a24; border-color: var(--purple); }
+  .pick-select.on-transformation { background: var(--cyan); color: #05181a; border-color: var(--cyan); }
+  .pick-select.on-enemy { background: var(--red); color: #200504; border-color: var(--red); }
+  .pick-select option { background: #161b22; color: #e6edf3; }
+  .drawer-status { font-size: 12px; color: var(--green); }
+  .drawer-status.warn { color: var(--amber); }
+  .export-textarea {
+    width: 100%;
+    min-height: 280px;
+    background: #0d1117;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    resize: vertical;
+  }
   .card-body { padding: 9px 10px 10px; display: flex; flex-direction: column; gap: 3px; }
   .card-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .card-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -360,30 +388,50 @@
 <main id="content"><div class="loading">Loading catalog...</div></main>
 
 <div class="archive-note">
-  <strong>Archived Locally (Pending Decryption):</strong>
-  <b>BLEACH: Brave Souls</b> (880 unencrypted Wwise <code>.bnk</code> voice banks, 1,934 encrypted <code>.pb</code> character portrait dirs, 24 encrypted KLab RSF <code>.byte</code> chibi/SD 3D models) is backed up locally and can be added as a tab once decrypted.
+  <strong>Bleach Coverage Note:</strong>
+  <b>BLEACH: Brave Souls</b> includes all locally cached &amp; decrypted KLab assets (20 rendered 3D chibi/SD models + 4 prefab stubs + decrypted <code>.pb</code> 2D portraits + 880 Wwise <code>.bnk</code> voice banks). Additional Bleach 3D models require per-file CDN <code>guard_suffix</code> entries from encrypted <code>_master.db</code> or caching more characters in-game.
 </div>
 
 <div class="drawer">
   <div class="summary" id="drawerSummary">Shortlist: <b>0</b> items across all collabs</div>
-  <button class="btn primary" id="copyBtn">Copy Markdown Shortlist</button>
-  <button class="btn" id="clearBtn">Clear Shortlist</button>
+  <button class="btn primary" id="copyBtn" type="button">Copy Markdown Shortlist</button>
+  <button class="btn" id="downloadBtn" type="button">Download .md</button>
+  <button class="btn" id="clearBtn" type="button">Clear Shortlist</button>
+  <span class="drawer-status" id="drawerStatus" aria-live="polite"></span>
 </div>
 
 <div class="modal-backdrop" id="modalBackdrop">
   <div class="modal" id="modal">
     <div class="modal-head">
       <h2 id="modalTitle"></h2>
-      <button class="btn" id="modalClose">Close</button>
+      <button class="btn" id="modalClose" type="button">Close</button>
     </div>
     <div class="modal-media" id="modalMedia"></div>
     <div class="modal-body" id="modalBody"></div>
   </div>
 </div>
 
+<div class="modal-backdrop" id="exportModalBackdrop">
+  <div class="modal" id="exportModal">
+    <div class="modal-head">
+      <h2>Markdown Shortlist</h2>
+      <button class="btn" id="exportModalClose" type="button">Close</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:10px">
+      <div class="subtitle">Clipboard access was blocked by your browser — copy from the box below (Cmd/Ctrl+C) or use Download .md.</div>
+      <textarea class="export-textarea" id="exportTextarea" readonly></textarea>
+      <div style="display:flex;gap:8px">
+        <button class="btn primary" id="exportSelectBtn" type="button">Select All</button>
+        <button class="btn" id="exportDownloadBtn" type="button">Download .md</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
-const META = {"tabs": [{"id": "slime", "title": "SLIME: ISEKAI Memories", "short": "Slime", "subtitle": "3D models, animations, official 2D portraits & CRI voices", "categories": [{"id": "playable_ready", "label": "Playable Ready"}, {"id": "enemy_ready", "label": "Enemy Ready"}], "count": 770, "renders": 587, "thumbs": 670, "voiced": 555, "inTac": 89}, {"id": "yuyu", "title": "Yu Yu Hakusho: Slugfest", "short": "Yu Yu Hakusho", "subtitle": "Unity cel-shaded 3D roster, animations, portraits & voices", "categories": [{"id": "playable_ready", "label": "Playable Ready"}, {"id": "battle_no_voice", "label": "Battle (No Voice)"}, {"id": "model_nonbattle", "label": "Model Nonbattle"}, {"id": "no_3d_model", "label": "No 3D Model"}], "count": 258, "renders": 196, "thumbs": 254, "voiced": 241, "inTac": 7}, {"id": "blackclover", "title": "Black Clover M", "short": "Black Clover", "subtitle": "UE4 3D heroes, transformations, skins, bosses & mobs", "categories": [{"id": "base_heroes", "label": "Base Heroes"}, {"id": "transformations", "label": "Transformations"}, {"id": "alt_skins", "label": "Alt Skins"}, {"id": "unported_heroes", "label": "Unported Heroes"}, {"id": "story_bosses", "label": "Story Bosses"}, {"id": "monster_bosses", "label": "Monster Bosses"}, {"id": "named_elites", "label": "Named Elites"}, {"id": "normal_mobs", "label": "Normal Mobs"}, {"id": "summons", "label": "Summons"}], "count": 296, "renders": 296, "thumbs": 134, "voiced": 129, "inTac": 77}, {"id": "saintseiya", "title": "Saint Seiya EX", "short": "Saint Seiya", "subtitle": "Unity 2022.3 3D models & voices (141/142 downloaded so far)", "categories": [{"id": "gold_saint", "label": "Gold Saints"}, {"id": "bronze_silver", "label": "Bronze & Silver"}, {"id": "god_specter", "label": "Gods & Specters"}, {"id": "variant", "label": "Cloth / Form Variants"}, {"id": "other", "label": "Other Characters"}], "count": 141, "renders": 141, "thumbs": 123, "voiced": 105, "inTac": 0}]};
-const ROLE_CYCLE = ['', 'Unit', 'Skin', 'Transform'];
+const META = {"tabs": [{"id": "slime", "title": "SLIME: ISEKAI Memories", "short": "Slime", "subtitle": "3D models, animations, official 2D portraits & CRI voices", "categories": [{"id": "playable_ready", "label": "Playable Ready"}, {"id": "enemy_ready", "label": "Enemy Ready"}], "count": 770, "renders": 587, "thumbs": 670, "voiced": 555, "inTac": 89}, {"id": "yuyu", "title": "Yu Yu Hakusho: Slugfest", "short": "Yu Yu Hakusho", "subtitle": "Unity cel-shaded 3D roster, animations, portraits & voices", "categories": [{"id": "playable_ready", "label": "Playable Ready"}, {"id": "battle_no_voice", "label": "Battle (No Voice)"}, {"id": "model_nonbattle", "label": "Model Nonbattle"}, {"id": "no_3d_model", "label": "No 3D Model"}], "count": 258, "renders": 196, "thumbs": 254, "voiced": 241, "inTac": 7}, {"id": "blackclover", "title": "Black Clover M", "short": "Black Clover", "subtitle": "UE4 3D heroes, transformations, skins, bosses & mobs", "categories": [{"id": "base_heroes", "label": "Base Heroes"}, {"id": "transformations", "label": "Transformations"}, {"id": "alt_skins", "label": "Alt Skins"}, {"id": "unported_heroes", "label": "Unported Heroes"}, {"id": "story_bosses", "label": "Story Bosses"}, {"id": "monster_bosses", "label": "Monster Bosses"}, {"id": "named_elites", "label": "Named Elites"}, {"id": "normal_mobs", "label": "Normal Mobs"}, {"id": "summons", "label": "Summons"}], "count": 296, "renders": 296, "thumbs": 134, "voiced": 129, "inTac": 77}, {"id": "saintseiya", "title": "Saint Seiya EX", "short": "Saint Seiya", "subtitle": "Unity 2022.3 3D models & voices (141/142 downloaded)", "categories": [{"id": "gold_saint", "label": "Gold Saints"}, {"id": "bronze_silver", "label": "Bronze & Silver"}, {"id": "god_specter", "label": "Gods & Specters"}, {"id": "variant", "label": "Cloth / Form Variants"}, {"id": "other", "label": "Other Characters"}], "count": 141, "renders": 141, "thumbs": 123, "voiced": 105, "inTac": 0}, {"id": "bleach", "title": "BLEACH: Brave Souls", "short": "Bleach", "subtitle": "Decrypted KLab chibi/SD 3D models, 2D portraits & 880 Wwise .bnk banks", "categories": [{"id": "3d_textured", "label": "3D Textured"}, {"id": "3d_mesh_only", "label": "3D Mesh Only"}, {"id": "prefab_stub", "label": "2D + Prefab Stub"}, {"id": "portrait_2d", "label": "2D Portrait Only"}], "count": 1958, "renders": 20, "thumbs": 1934, "voiced": 14, "inTac": 0}]};
+const ROLES = ['Unit', 'Skin', 'Transformation', 'Enemy'];
+const ROLE_ORDER = ['Unit', 'Transformation', 'Skin', 'Enemy'];
 const STORAGE_KEY = 'tac_collabs_shortlist_v1';
 const TAB_KEY = 'tac_collabs_active_tab_v1';
 
@@ -401,10 +449,25 @@ const state = {
   shortlist: loadShortlist(),
 };
 
+function normalizeRole(role) {
+  if (role === 'Transform') return 'Transformation';
+  return ROLES.includes(role) ? role : '';
+}
+
 function loadShortlist() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (!v || typeof v !== 'object') continue;
+      const role = normalizeRole(v.role);
+      if (!role) continue;
+      out[k] = { ...v, role };
+    }
+    return out;
   } catch { return {}; }
 }
 function saveShortlist() {
@@ -506,16 +569,36 @@ function getFilteredRows() {
   return out;
 }
 
-function cycleRole(row) {
-  const cur = state.shortlist[row.key]?.role || '';
-  const idx = ROLE_CYCLE.indexOf(cur);
-  const next = ROLE_CYCLE[(idx + 1) % ROLE_CYCLE.length];
+function roleCls(role) {
+  return role ? `role-${role.toLowerCase()}` : '';
+}
+
+function setRole(row, rawRole) {
+  const next = normalizeRole(rawRole);
   if (!next) delete state.shortlist[row.key];
-  else state.shortlist[row.key] = { tab: state.tab, id: row.id, name: row.name, group: row.group, role: next };
+  else {
+    const tabMeta = META.tabs.find(t => t.id === state.tab);
+    state.shortlist[row.key] = {
+      tab: state.tab,
+      collab: tabMeta ? tabMeta.title : state.tab,
+      id: row.id,
+      name: row.name,
+      group: row.group,
+      role: next,
+    };
+  }
   saveShortlist();
   const tabMeta = META.tabs.find(t => t.id === state.tab);
   renderKpis(tabMeta, state.cache[state.tab] || []);
   renderList();
+}
+
+function pickSelectHtml(key, role) {
+  const onCls = role ? `on-${role.toLowerCase()}` : '';
+  return `<select class="pick-select ${onCls}" data-pick-select="${esc(key)}" aria-label="Shortlist role">
+    <option value="" ${!role ? 'selected' : ''}>+ Pick</option>
+    ${ROLES.map(rl => `<option value="${rl}" ${role === rl ? 'selected' : ''}>${rl}</option>`).join('')}
+  </select>`;
 }
 
 function mediaHtml(r) {
@@ -564,21 +647,21 @@ function renderList() {
           <td>${r.animCount || '-'}</td>
           <td>${r.hasVoice ? `<span style="color:var(--cyan)">${r.voiceCount || 'Yes'}</span>` : '-'}</td>
           <td>${r.inTac ? `<span style="color:var(--green)">${esc(r.tacRole || 'In TAC')}</span>` : '-'}</td>
-          <td><button class="btn ${role ? 'primary' : ''}" data-pick="${esc(r.key)}">${role || '+ Pick'}</button></td>
+          <td>${pickSelectHtml(r.key, role)}</td>
         </tr>`;
       }).join('')}</tbody>
     </table>`;
   } else {
     main.innerHTML = `<div class="grid">${rows.map(r => {
       const role = state.shortlist[r.key]?.role || '';
-      return `<article class="card ${role ? 'selected' : ''}" data-key="${esc(r.key)}">
+      return `<article class="card ${role ? 'selected ' + roleCls(role) : ''}" data-key="${esc(r.key)}">
         <div style="position:relative">
           <div class="badge-top">
             ${r.inTac ? `<span class="badge b-tac">In TAC</span>` : ''}
-            ${role ? `<span class="badge b-role">${esc(role)}</span>` : ''}
+            ${role ? `<span class="badge b-role ${roleCls(role)}">${esc(role)}</span>` : ''}
             <span class="badge b-cat">${esc(r.catLabel)}</span>
           </div>
-          <button class="star-btn ${role ? 'on' : ''}" data-pick="${esc(r.key)}" title="Cycle Unit / Skin / Transform">${role || '+ Pick'}</button>
+          ${pickSelectHtml(r.key, role)}
           ${mediaHtml(r)}
         </div>
         <div class="card-body">
@@ -596,11 +679,14 @@ function renderList() {
   }
 
   const byKey = new Map(rows.map(r => [r.key, r]));
-  main.querySelectorAll('[data-pick]').forEach(btn => {
-    btn.addEventListener('click', ev => {
+  main.querySelectorAll('[data-pick-select]').forEach(sel => {
+    ['click', 'mousedown', 'pointerdown'].forEach(evt => {
+      sel.addEventListener(evt, ev => ev.stopPropagation());
+    });
+    sel.addEventListener('change', ev => {
       ev.stopPropagation();
-      const row = byKey.get(btn.dataset.pick);
-      if (row) cycleRole(row);
+      const row = byKey.get(sel.dataset.pickSelect);
+      if (row) setRole(row, sel.value);
     });
   });
   main.querySelectorAll('[data-key]').forEach(el => {
@@ -621,8 +707,8 @@ function openModal(r) {
   const extras = Object.entries(r.extra || {}).filter(([,v]) => v !== '' && v !== 0 && v !== null);
   document.getElementById('modalBody').innerHTML = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-      ${['Unit','Skin','Transform'].map(role => `<button class="btn ${curRole === role ? 'primary' : ''}" data-mrole="${role}">${curRole === role ? '✓ ' : ''}${role}</button>`).join('')}
-      ${curRole ? `<button class="btn" data-mrole="">Remove</button>` : ''}
+      ${ROLES.map(role => `<button class="btn ${curRole === role ? 'primary' : ''}" data-mrole="${role}" type="button">${curRole === role ? '✓ ' : ''}${role}</button>`).join('')}
+      ${curRole ? `<button class="btn" data-mrole="" type="button">Remove</button>` : ''}
       ${r.inTac ? `<span class="badge b-tac" style="margin-left:auto">${esc(r.tacRole || 'In TAC')}</span>` : ''}
     </div>
     <div class="kv-grid">
@@ -636,13 +722,7 @@ function openModal(r) {
   `;
   document.querySelectorAll('[data-mrole]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const role = btn.dataset.mrole;
-      if (!role) delete state.shortlist[r.key];
-      else state.shortlist[r.key] = { tab: state.tab, id: r.id, name: r.name, group: r.group, role };
-      saveShortlist();
-      const tabMeta = META.tabs.find(t => t.id === state.tab);
-      renderKpis(tabMeta, state.cache[state.tab] || []);
-      renderList();
+      setRole(r, btn.dataset.mrole);
       openModal(r);
     });
   });
@@ -660,23 +740,98 @@ function updateDrawer() {
   document.getElementById('drawerSummary').innerHTML = `Shortlist: <b>${vals.length}</b> items${detail ? ` (${esc(detail)})` : ''}`;
 }
 
+let statusTimer = null;
+function setDrawerStatus(msg, isWarn = false) {
+  const el = document.getElementById('drawerStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.toggle('warn', !!isWarn);
+  if (statusTimer) clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { el.textContent = ''; }, 2600);
+}
+
 function buildMarkdown() {
   const vals = Object.values(state.shortlist);
   if (!vals.length) return '';
+  const tabTitle = (tabId, fallback) => {
+    const tm = META.tabs.find(t => t.id === tabId);
+    return tm ? tm.title : (fallback || tabId);
+  };
+  const tabOrder = META.tabs.map(t => t.id);
+  const presentTabs = Array.from(new Set(vals.map(v => v.tab)));
+  presentTabs.sort((a, b) => {
+    const ia = tabOrder.indexOf(a);
+    const ib = tabOrder.indexOf(b);
+    return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib) || String(a).localeCompare(String(b));
+  });
   const lines = ['# TAC Collab Shortlist', ''];
-  for (const t of META.tabs) {
-    const subset = vals.filter(v => v.tab === t.id);
+  for (const tid of presentTabs) {
+    const subset = vals.filter(v => v.tab === tid);
     if (!subset.length) continue;
-    lines.push(`## ${t.title} (${subset.length})`);
-    for (const role of ['Unit', 'Skin', 'Transform']) {
-      const rsub = subset.filter(v => v.role === role).sort((a,b) => a.name.localeCompare(b.name));
-      if (!rsub.length) continue;
-      lines.push(`### ${role}s (${rsub.length})`);
-      for (const item of rsub) lines.push(`- ${item.name} (\`${item.id}\`)`);
+    const collab = tabTitle(tid, subset[0].collab);
+    lines.push(`## ${collab} (${subset.length})`);
+    subset.sort((a, b) => {
+      const ra = ROLE_ORDER.indexOf(normalizeRole(a.role));
+      const rb = ROLE_ORDER.indexOf(normalizeRole(b.role));
+      return (ra === -1 ? 99 : ra) - (rb === -1 ? 99 : rb) || String(a.name).localeCompare(String(b.name));
+    });
+    for (const item of subset) {
+      const role = normalizeRole(item.role) || 'Unit';
+      lines.push(`- [${collab}] ${item.name} — ${role} (\`${item.id}\`)`);
     }
     lines.push('');
   }
   return lines.join('\n');
+}
+
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return !!ok;
+  } catch {
+    return false;
+  }
+}
+
+function openExportModal(md) {
+  const ta = document.getElementById('exportTextarea');
+  ta.value = md;
+  document.getElementById('exportModalBackdrop').classList.add('open');
+  setTimeout(() => { ta.focus(); ta.select(); }, 30);
+}
+
+function downloadMarkdown(md) {
+  if (!md) {
+    setDrawerStatus('Select at least 1 unit first', true);
+    return;
+  }
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'tac-collabs-shortlist.md';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setDrawerStatus('Downloaded tac-collabs-shortlist.md');
 }
 
 async function switchTab(tabId) {
@@ -721,10 +876,27 @@ document.getElementById('modalClose').addEventListener('click', () => document.g
 document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop') e.target.classList.remove('open'); });
 document.getElementById('copyBtn').addEventListener('click', async () => {
   const md = buildMarkdown();
-  if (!md) return;
-  try { await navigator.clipboard.writeText(md); document.getElementById('copyBtn').textContent = 'Copied!'; setTimeout(() => document.getElementById('copyBtn').textContent = 'Copy Markdown Shortlist', 1400); }
-  catch { prompt('Copy Markdown shortlist:', md); }
+  if (!md) { setDrawerStatus('Select at least 1 unit first', true); return; }
+  const count = Object.keys(state.shortlist).length;
+  const ok = await copyText(md);
+  if (ok) {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = 'Copied!';
+    setDrawerStatus(`Copied ${count} item${count === 1 ? '' : 's'}!`);
+    setTimeout(() => btn.textContent = 'Copy Markdown Shortlist', 1400);
+  } else {
+    openExportModal(md);
+  }
 });
+document.getElementById('downloadBtn').addEventListener('click', () => downloadMarkdown(buildMarkdown()));
+document.getElementById('exportModalClose').addEventListener('click', () => document.getElementById('exportModalBackdrop').classList.remove('open'));
+document.getElementById('exportModalBackdrop').addEventListener('click', e => { if (e.target.id === 'exportModalBackdrop') e.target.classList.remove('open'); });
+document.getElementById('exportSelectBtn').addEventListener('click', () => {
+  const ta = document.getElementById('exportTextarea');
+  ta.focus();
+  ta.select();
+});
+document.getElementById('exportDownloadBtn').addEventListener('click', () => downloadMarkdown(buildMarkdown()));
 document.getElementById('clearBtn').addEventListener('click', () => {
   if (!Object.keys(state.shortlist).length) return;
   if (!confirm('Clear all shortlisted items across all collabs?')) return;
